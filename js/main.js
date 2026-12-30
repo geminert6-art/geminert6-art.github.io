@@ -1,0 +1,146 @@
+/**
+ * Entry point for progressive enhancement. Each feature is isolated so a
+ * canvas or demo error does not block navigation or the original source links.
+ */
+const mountFeature = async (modulePath, exportName, elementId) => {
+  const target = document.getElementById(elementId)
+  if (!target) return null
+  try {
+    const mod = await import(modulePath)
+    const mount = mod[exportName]
+    if (typeof mount === 'function') return mount(target, {})
+  } catch (err) {
+    console.warn('Portfolio enhancement unavailable:', elementId, err?.message || String(err))
+  }
+  return null
+}
+// Stay off the opening critical path; load a preview shortly before it is visible.
+function deferredDemo(path, name, id) {
+  const target = document.getElementById(id)
+  let promise, observer, ready = false
+  const ensure = () => {
+    if (promise) return promise
+    observer?.disconnect()
+    target?.setAttribute('aria-busy','true')
+    promise = mountFeature(path, name, id).then(result => {
+      ready = Boolean(result)
+      target?.removeAttribute('aria-busy')
+      return result
+    })
+    return promise
+  }
+  if (target && 'IntersectionObserver' in window) {
+    observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) void ensure()
+    }, {rootMargin: Math.max(600, Math.ceil(innerHeight * 1.1))+'px 0px'})
+    observer.observe(target)
+  } else void ensure()
+  return {ensure, get ready(){return ready}}
+}
+
+/**
+ * Browser fragment scrolling can precede webfonts or a preview's first layout.
+ * Correct a cold landing only, and stop the moment the visitor interacts.
+ * Back/forward, reload and all normal scroll operations remain browser-owned.
+ */
+function settleInitialFragment() {
+  if (performance.getEntriesByType('navigation')[0]?.type !== 'navigate' || !location.hash) return
+  const hash = location.hash
+  let target
+  try { target = document.getElementById(decodeURIComponent(hash.slice(1))) } catch {return}
+  if (!target) return
+  let dead = false, raf = 0, observer, timer
+  const events = ['wheel','touchstart','pointerdown','keydown','hashchange']
+  function stop() {
+    if (dead) return
+    dead = true
+    observer?.disconnect()
+    if (raf) cancelAnimationFrame(raf)
+    clearTimeout(timer)
+    for (const type of events) window.removeEventListener(type, stop, true)
+  }
+  function align() {
+    raf = 0
+    if (dead || location.hash !== hash || !target.isConnected) return stop()
+    const root = document.documentElement
+    const old = root.style.scrollBehavior
+    root.style.scrollBehavior = 'auto'
+    target.scrollIntoView({block:'start',behavior:'auto'})
+    root.style.scrollBehavior = old
+  }
+  function schedule() {
+    if (dead || raf) return
+    raf=requestAnimationFrame(align)
+  }
+  for (const type of events) window.addEventListener(type,stop,{capture:true,passive:true,once:true})
+  if ('ResizeObserver' in window) {
+    observer = new ResizeObserver(schedule)
+    observer.observe(document.querySelector('main') || document.body)
+  }
+  document.fonts?.ready.then(schedule).catch(()=>{})
+  schedule()
+  timer=setTimeout(stop,1600)
+}
+
+const boot = async () => {
+  settleInitialFragment()
+  deferredDemo('./nexus-demo.js','mountNexusDemo','nexus-demo')
+  const bridge = deferredDemo('./bridge-demo.js','mountBridgeDemo','bridge-demo')
+  // Only the fixed synthetic note crosses the demos; never edited text.
+  let replaying = false
+  const visitToken = performance.timeOrigin
+  // Back from the carried note returns to its inspector, not the chapter top.
+  window.addEventListener('popstate', e => {
+    const visit = e.state?.portfolioCarry
+    if (visit?.token !== visitToken) return
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const control = visit.kind === 'origin'
+        ? document.querySelector('#nexus-demo [data-nx="carry"]')
+        : document.getElementById('bridge-sample-title')
+      if (!control) return
+      const root = document.documentElement, old = root.style.scrollBehavior
+      root.style.scrollBehavior = 'auto'
+      control.focus({preventScroll:true})
+      if (visit.kind === 'origin') {
+        window.scrollTo({top:visit.scrollY,behavior:'auto'})
+        const r = control.getBoundingClientRect()
+        if (r.top < 80 || r.bottom > innerHeight) control.scrollIntoView({block:'center',behavior:'auto'})
+      } else document.getElementById('bridge-sample')?.scrollIntoView({block:'start',behavior:'auto'})
+      root.style.scrollBehavior = old
+    }))
+  })
+  document.addEventListener('portfolio:carry-note', async event => {
+    if (replaying || event.detail?.id !== 'ridge' || event.detail?.title !== 'Ridge notes') return
+    const sample = document.getElementById('bridge-sample')
+    const title = document.getElementById('bridge-sample-title')
+    if (!sample) return
+    const originScroll = window.scrollY
+    if (!bridge.ready) {
+      const handle = await bridge.ensure()
+      if (!handle) return
+      replaying = true
+      try { document.dispatchEvent(new CustomEvent('portfolio:carry-note',{detail:{id:'ridge',title:'Ridge notes'}})) }
+      finally { replaying = false }
+    }
+    requestAnimationFrame(() => {
+      if (location.hash !== '#bridge-sample') {
+        history.replaceState({...history.state, portfolioCarry:{token:visitToken,kind:'origin',scrollY:originScroll}},'')
+        history.pushState({portfolioCarry:{token:visitToken,kind:'destination'}},'', '#bridge-sample')
+      }
+      title?.focus({preventScroll:true})
+      sample.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches?'auto':'smooth'})
+    })
+  })
+  void mountFeature('./descent-scene.js','mountDescent','descent-canvas')
+  const [spaceScene, woodlandScene] = await Promise.all([
+    mountFeature('./space-scene.js','mountSpaceScene','space-canvas'),
+    mountFeature('./woodland-scene.js','mountWoodlandScene','woodland-canvas')
+  ])
+  try {
+    const { mountJourney } = await import('./journey.js')
+    if (typeof mountJourney === 'function') mountJourney({spaceScene, woodlandScene})
+  } catch (err) {
+    console.warn('Journey enhancement unavailable:',err?.message||String(err))
+  }
+}
+boot()

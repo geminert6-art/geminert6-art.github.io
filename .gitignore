@@ -1,0 +1,11 @@
+.checkpoints/
+qa/screens/
+qa/results/
+__pycache__/
+*.pyc
+.env
+.env.*
+node_modules/
+
+/PROJECT.md
+/PROGRESS.md

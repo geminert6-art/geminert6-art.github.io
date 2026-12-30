@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://geminert6-art.github.io/sitemap.xml

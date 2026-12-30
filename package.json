@@ -1,0 +1,1 @@
+{"name":"geminert6-portfolio","private":true,"type":"module","scripts":{"check":"node --check js/descent-scene.js && node --check js/main.js && node --check js/journey.js && node --check js/space-scene.js && node --check js/woodland-scene.js && node --check js/nexus-demo.js && node --check js/bridge-demo.js"}}
