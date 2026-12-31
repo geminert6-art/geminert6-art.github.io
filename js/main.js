@@ -40,17 +40,19 @@ function deferredDemo(path, name, id) {
 
 /**
  * Browser fragment scrolling can precede webfonts or a preview's first layout.
- * Correct a cold landing only, and stop the moment the visitor interacts.
- * Back/forward, reload and all normal scroll operations remain browser-owned.
+ * Correct cold navigation and an explicitly clicked named chapter only.
+ * Stop the moment the visitor interacts; no wheel/touch/keyboard cancellation
+ * or continuous scroll manipulation. Back/forward and normal scrolling
+ * remain browser-owned.
  */
-function settleInitialFragment() {
-  if (performance.getEntriesByType('navigation')[0]?.type !== 'navigate' || !location.hash) return
-  const hash = location.hash
+function settleFragment(hash=location.hash, initial=true) {
+  if (!hash || (initial && performance.getEntriesByType('navigation')[0]?.type !== 'navigate')) return
   let target
   try { target = document.getElementById(decodeURIComponent(hash.slice(1))) } catch {return}
   if (!target) return
   let dead = false, raf = 0, observer, timer
-  const events = ['wheel','touchstart','pointerdown','keydown','hashchange']
+  const events = ['wheel','touchstart','pointerdown','keydown']
+  const onHash = () => { if (location.hash !== hash) stop() }
   function stop() {
     if (dead) return
     dead = true
@@ -58,6 +60,7 @@ function settleInitialFragment() {
     if (raf) cancelAnimationFrame(raf)
     clearTimeout(timer)
     for (const type of events) window.removeEventListener(type, stop, true)
+    window.removeEventListener('hashchange', onHash, true)
   }
   function align() {
     raf = 0
@@ -73,6 +76,7 @@ function settleInitialFragment() {
     raf=requestAnimationFrame(align)
   }
   for (const type of events) window.addEventListener(type,stop,{capture:true,passive:true,once:true})
+  window.addEventListener('hashchange',onHash,{capture:true,passive:true})
   if ('ResizeObserver' in window) {
     observer = new ResizeObserver(schedule)
     observer.observe(document.querySelector('main') || document.body)
@@ -80,10 +84,27 @@ function settleInitialFragment() {
   document.fonts?.ready.then(schedule).catch(()=>{})
   schedule()
   timer=setTimeout(stop,1600)
+  return stop
 }
 
 const boot = async () => {
-  settleInitialFragment()
+  let stopAlignment = settleFragment()
+  const namedChapters = new Set(['#orbit','#nexus','#descent','#offlinebridge','#cut','#footer'])
+  document.addEventListener('click', event => {
+    // Native links still choose the hash and history. Only an intentional
+    // chapter jump receives a bounded layout-stability correction: otherwise
+    // late lazy-mounted demo rows can move a far-away anchor after scrolling.
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
+        event.shiftKey || event.altKey) return
+    const link = event.target.closest?.('a[href]')
+    const hash = link?.getAttribute('href')
+    if (!namedChapters.has(hash) || link.target || link.hasAttribute('download')) return
+    requestAnimationFrame(() => {
+      if (location.hash !== hash) return
+      stopAlignment?.()
+      stopAlignment = settleFragment(hash, false)
+    })
+  })
   deferredDemo('./nexus-demo.js','mountNexusDemo','nexus-demo')
   const bridge = deferredDemo('./bridge-demo.js','mountBridgeDemo','bridge-demo')
   // Only the fixed synthetic note crosses the demos; never edited text.

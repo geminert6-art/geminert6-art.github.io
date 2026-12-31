@@ -235,9 +235,9 @@ def page_html() -> str:
       <circle cx="24" cy="24" r="19" stroke="#e8e7d8" opacity=".46"/><circle cx="24" cy="24" r="11.5" stroke="#e8e7d8" opacity=".72"/>
       <path d="M4 33 43 16" stroke="#e8e7d8" stroke-width="1.65"/><circle cx="34" cy="20" r="3.3" fill="#cba970"/></svg>
       <div>geminert6<b>.</b></div></div>
-      <div class="folio">FIELD ATLAS <i></i> 01 / 02</div>
+      <div class="folio">FIELD ATLAS <i></i> 01 / 03</div>
       <h1 class="title">From orbit<span>to underfoot.</span></h1>
-      <div class="caption">NEXUS <span class="amp">&amp;</span> OfflineBridge</div>
+      <div class="caption">NEXUS <span class="amp">·</span> OfflineBridge <span class="amp">·</span> CUT</div>
       <div class="projects">COMMON GROUND <i></i> OPEN-SOURCE SOFTWARE</div></body></html>"""
 
 

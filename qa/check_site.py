@@ -28,7 +28,7 @@ CUTS = {"desktop": (1440,900), "tablet": (1024,768), "phone": (393,852),
         "narrow": (320,640), "reduced": (393,852), "nojs": (393,852)}
 SCREENS = {"hero":"#orbit", "nexus":"#nexus", "nexus-demo":"#nexus-demo",
            "descent":"#descent", "woodland":"#offlinebridge",
-           "bridge-demo":"#bridge-demo", "footer":"#footer"}
+           "bridge-demo":"#bridge-demo", "cut":"#cut", "footer":"#footer"}
 
 
 def args():
@@ -175,7 +175,7 @@ def run_size(browser, label, url, cfg, report):
             for sel in ['#nexus-demo','#bridge-demo']:
                 pic=p.locator(sel+' img')
                 check('fallback_image_'+sel[1:],pic.count()>0 and pic.first.evaluate('(e)=>e.naturalWidth>0 && e.getBoundingClientRect().width>100'))
-            check('nojs_core',p.locator('a[href*="/NEXUS"]').count()>=1 and p.locator('a[href*="/OfflineBridge"]').count()>=1 and p.locator('.nx-demo,.ob-demo').count()==0)
+            check('nojs_core',p.locator('a[href*="/NEXUS"]').count()>=1 and p.locator('a[href*="/OfflineBridge"]').count()>=1 and p.locator('a[href*="/CUT"]').count()>=1 and p.locator('.nx-demo,.ob-demo').count()==0)
         else:
             if label in ['desktop','reduced']:
                 rows=data['sections']
@@ -278,8 +278,9 @@ def run_size(browser, label, url, cfg, report):
                 require("default-src 'none'" in p.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute('content'),'missing local default-deny CSP')
                 require(p.get_by_role('contentinfo').count()==1 and p.locator('main footer').count()==0,'missing site-wide contentinfo')
                 for product in ('NEXUS','OfflineBridge'):
-                    require(p.get_by_role('link',name='View '+product+' repository',exact=True).count()==1,'ambiguous repository link: '+product)
-                    require(p.get_by_role('link',name='Download '+product+' source ZIP',exact=True).count()==1,'ambiguous source link: '+product)
+                    require(p.get_by_role('link',name='View repository: '+product,exact=True).count()==1,'ambiguous repository link: '+product)
+                    require(p.get_by_role('link',name='Download source: '+product+' ZIP',exact=True).count()==1,'ambiguous source link: '+product)
+                require(p.get_by_role('link',name='View repository: CUT',exact=True).get_attribute('href')=='https://github.com/geminert6-art/CUT','CUT repository destination missing')
                 u=urlsplit(card);image=cfg.root/u.path.lstrip('/')
                 require(image.is_file(),'social image missing');raw=image.read_bytes()
                 require(raw.startswith(b'\x89PNG\r\n\x1a\n'),'wrong share image format');dims=struct.unpack('>II',raw[16:24])
