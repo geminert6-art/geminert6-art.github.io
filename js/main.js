@@ -2,7 +2,7 @@
  * Entry point for progressive enhancement. Each feature is isolated so a
  * canvas or demo error does not block navigation or the original source links.
  */
-const mountFeature = async (modulePath, exportName, elementId) => {
+const mountFeature = async (modulePath, exportName, elementId, options = {}) => {
   const target = document.getElementById(elementId)
   if (!target) return null
   const scene = target.tagName === 'CANVAS'
@@ -22,8 +22,8 @@ const mountFeature = async (modulePath, exportName, elementId) => {
   try {
     const mod = await import(modulePath)
     const mount = mod[exportName]
-    if (typeof mount === 'function' && !lost) {
-      handle = mount(target, {})
+    if (typeof mount === 'function' && !lost && (!scene || options.allowScene?.() !== false)) {
+      handle = mount(target, options)
       if (handle) return handle
     }
     unavailable()
@@ -34,14 +34,14 @@ const mountFeature = async (modulePath, exportName, elementId) => {
   return null
 }
 // Stay off the opening critical path; load a preview shortly before it is visible.
-function deferredDemo(path, name, id) {
+function deferredDemo(path, name, id, options = {}) {
   const target = document.getElementById(id)
   let promise, observer, ready = false
   const ensure = () => {
     if (promise) return promise
     observer?.disconnect()
     target?.setAttribute('data-preview-loading','true')
-    promise = mountFeature(path, name, id).then(result => {
+    promise = mountFeature(path, name, id, options).then(result => {
       ready = Boolean(result)
       target?.removeAttribute('data-preview-loading')
       return result
@@ -106,7 +106,46 @@ function settleFragment(hash=location.hash, initial=true) {
   return stop
 }
 
+// Decorative procedural landscapes are desktop-only. A coarse/touch input,
+// constrained viewport or low-memory browser gets the original static plates
+// from first paint. No saved flag, browser storage, or risky test render.
+const compactMedia = window.matchMedia?.('(pointer: coarse), (any-pointer: coarse), (max-width: 900px), (prefers-reduced-motion: reduce)')
+function wantsStaticArtwork() {
+  try {
+    return compactMedia?.matches || navigator.maxTouchPoints > 0 || innerWidth <= 900 ||
+      (navigator.deviceMemory > 0 && navigator.deviceMemory <= 2) ||
+      navigator.connection?.saveData === true || new URL(location.href).searchParams.get('lite') === '1'
+  } catch { return true }
+}
 const boot = async () => {
+  let staticArtwork = Boolean(wantsStaticArtwork()), handles = [], journeyCleanup
+  const root = document.documentElement
+  root.setAttribute('data-artwork-mode', staticArtwork ? 'static' : 'animated')
+  const clearScene = canvas => {
+    if (!canvas) return
+    for (const name of ['space','descent','woodland']) canvas.removeAttribute('data-'+name+'-ready')
+    // Discard old backing buffers only if allocated; never acquire a context.
+    if (canvas.width !== 300 || canvas.height !== 150) { canvas.width = 1; canvas.height = 1 }
+  }
+  let mountJourney
+  const downgrade = () => {
+    if (staticArtwork || !wantsStaticArtwork()) return
+    staticArtwork = true
+    root.setAttribute('data-artwork-mode','static')
+    for (const handle of handles) {
+      try { if (typeof handle === 'function') handle(); else handle?.destroy?.() } catch {}
+    }
+    handles = []
+    for (const id of ['space-canvas','descent-canvas','woodland-canvas']) clearScene(document.getElementById(id))
+    // Never restart procedural art in this page session after a downgrade.
+    journeyCleanup?.()
+    if (mountJourney) journeyCleanup = mountJourney({staticArtwork:true})
+  }
+  if (compactMedia?.addEventListener) compactMedia.addEventListener('change', downgrade)
+  else compactMedia?.addListener?.(downgrade)
+  // Native scroll restoration remains entirely browser-owned on reload. The
+  // existing finite correction only applies to a cold/clicked named anchor,
+  // and stops immediately at the visitor's first scroll input.
   let stopAlignment = settleFragment()
   const namedChapters = new Set(['#orbit','#nexus','#descent','#offlinebridge','#cut','#footer'])
   document.addEventListener('click', event => {
@@ -124,8 +163,12 @@ const boot = async () => {
       stopAlignment = settleFragment(hash, false)
     })
   })
-  deferredDemo('./nexus-demo.js','mountNexusDemo','nexus-demo')
+  const nexus = deferredDemo('./nexus-demo.js?v=mobile-static-1','mountNexusDemo','nexus-demo',{staticArtwork})
   const bridge = deferredDemo('./bridge-demo.js','mountBridgeDemo','bridge-demo')
+  // Mount both small DOM demos once on a constrained page rather than changing
+  // hundreds of pixels of chapter height while the visitor is approaching or
+  // restoring the descent from browser history. No procedural art work.
+  if (staticArtwork) { void nexus.ensure(); void bridge.ensure() }
   // Only the fixed synthetic note crosses the demos; never edited text.
   let replaying = false
   const visitToken = performance.timeOrigin
@@ -171,19 +214,25 @@ const boot = async () => {
       sample.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches?'auto':'smooth'})
     })
   })
-  let lightweight = false
-  try { lightweight = new URL(location.href).searchParams.get('lite') === '1' || navigator.connection?.saveData === true } catch {}
-  if (lightweight) document.documentElement.setAttribute('data-lightweight','true')
-  // Data-saving browsers or explicit ?lite=1 get the same original static
-  // plates. This does not disable the ordinary synthetic demo controls.
-  if (!lightweight) void mountFeature('./descent-scene.js','mountDescent','descent-canvas')
-  const [spaceScene, woodlandScene] = lightweight ? [null,null] : await Promise.all([
-    mountFeature('./space-scene.js','mountSpaceScene','space-canvas'),
-    mountFeature('./woodland-scene.js','mountWoodlandScene','woodland-canvas')
+  // Mobile, low-memory and explicit lightweight visits do not even import the
+  // three procedural modules. The actual interactive demonstrations remain.
+  const scene = (path, name, id) => mountFeature(path,name,id,{allowScene:()=>!staticArtwork}).then(handle => {
+    if (handle && staticArtwork) {
+      try { if (typeof handle === 'function') handle(); else handle?.destroy?.() } catch {}
+      clearScene(document.getElementById(id)); return null
+    }
+    if (handle) handles.push(handle)
+    return handle
+  })
+  if (!staticArtwork) void scene('./descent-scene.js','mountDescent','descent-canvas')
+  const [spaceScene, woodlandScene] = staticArtwork ? [null,null] : await Promise.all([
+    scene('./space-scene.js','mountSpaceScene','space-canvas'),
+    scene('./woodland-scene.js','mountWoodlandScene','woodland-canvas')
   ])
   try {
-    const { mountJourney } = await import('./journey.js')
-    if (typeof mountJourney === 'function') mountJourney({spaceScene, woodlandScene})
+    const module = await import('./journey.js?v=mobile-static-1')
+    mountJourney = module.mountJourney
+    if (typeof mountJourney === 'function') journeyCleanup = mountJourney({spaceScene:staticArtwork?null:spaceScene, woodlandScene:staticArtwork?null:woodlandScene,staticArtwork})
   } catch (err) {
     console.warn('Journey enhancement unavailable:',err?.message||String(err))
   }

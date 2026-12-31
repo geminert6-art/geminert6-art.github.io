@@ -108,7 +108,7 @@ function renderDust(svg) {
 let count=0;
 const mounted = new WeakMap();
 
-export function mountNexusDemo(container) {
+export function mountNexusDemo(container, {staticArtwork = false} = {}) {
   if(!container||!container.ownerDocument)return null;
   if(mounted.has(container))return mounted.get(container);
   const uid='nx-atlas-'+(++count);
@@ -317,7 +317,7 @@ export function mountNexusDemo(container) {
   }
   function glideTo(z,x,y){
     stopTravel();
-    if(reduced?.matches||document.hidden||!('requestAnimationFrame' in window)){
+    if(staticArtwork||reduced?.matches||document.hidden||!('requestAnimationFrame' in window)){
       zoom=z;camX=x;camY=y;draw();return;
     }
     const start=performance.now(),from=[zoom,camX,camY];targetCamera={z,x,y};
@@ -491,12 +491,12 @@ export function mountNexusDemo(container) {
   if('ResizeObserver' in window){resize=new ResizeObserver(draw);resize.observe(root);resize.observe(chart);}else listen(window,'resize',draw);
   if(document.fonts?.ready)document.fonts.ready.then(()=>{if(!destroyed)draw();});
   listen(document,'visibilitychange',()=>{if(!document.hidden)draw();});
-  if('IntersectionObserver' in window){
+  if(!staticArtwork && 'IntersectionObserver' in window){
     plateObserver=new IntersectionObserver(entries=>{
       if(entries.some(entry=>entry.isIntersecting)){plateObserver?.disconnect();plateObserver=null;if(!destroyed)renderEmulsion(q('.nx-emulsion'));}
     },{rootMargin:'220px 0px'});
     plateObserver.observe(root);
-  }else renderEmulsion(q('.nx-emulsion'));
+  }else if(!staticArtwork) renderEmulsion(q('.nx-emulsion'));
   renderDetails();draw();
   const handle={destroy(){if(destroyed)return;destroyed=true;stopTravel();controller.abort();resize?.disconnect();plateObserver?.disconnect();root.remove();container.appendChild(fallback);mounted.delete(container);}};
   mounted.set(container,handle);return handle;

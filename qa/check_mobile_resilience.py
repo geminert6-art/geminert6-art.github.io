@@ -21,7 +21,7 @@ def static_plate(page,sel,canvas):
     img=page.locator(sel+' .scene-still img');expect(img).to_be_visible()
     expect(img).to_have_js_property('complete',True,timeout=12000)
     assert img.evaluate('e=>e.naturalWidth>0'),sel
-    assert page.locator(canvas).evaluate("e=>getComputedStyle(e).visibility==='hidden'"),canvas
+    assert page.locator(canvas).evaluate("e=>getComputedStyle(e).visibility==='hidden'||getComputedStyle(e).display==='none'"),canvas
 def screenshot(page,name):
     page.screenshot(path=out/(name+'.png'))
 with serve(ROOT) as url,sync_playwright() as pw:
@@ -30,7 +30,8 @@ with serve(ROOT) as url,sync_playwright() as pw:
         cases=['ordinary','blocked-css','blocked-js','nojs','no-canvas','old-webview','context-loss','lite','save-data']
         for case in cases:
             r={'checks':{},'requests':[],'errors':[]};result[case]=r
-            c=b.new_context(viewport={'width':393,'height':852},device_scale_factor=2.75,is_mobile=True,has_touch=True,color_scheme='dark',java_script_enabled=case!='nojs',service_workers='block')
+            desktop=case=='context-loss'
+            c=b.new_context(viewport={'width':1440 if desktop else 393,'height':900 if desktop else 852},device_scale_factor=1 if desktop else 2.75,is_mobile=not desktop,has_touch=not desktop,color_scheme='dark',java_script_enabled=case!='nojs',service_workers='block')
             if case=='no-canvas':c.add_init_script("HTMLCanvasElement.prototype.getContext=function(){return null}")
             if case=='old-webview':c.add_init_script("delete window.Path2D;Object.defineProperty(window,'OffscreenCanvas',{value:undefined});Object.defineProperty(window,'Worker',{value:undefined});")
             if case=='save-data':c.add_init_script("Object.defineProperty(navigator,'connection',{get:()=>({saveData:true})})")
@@ -52,7 +53,7 @@ with serve(ROOT) as url,sync_playwright() as pw:
                 # Hero is readable before a correct optional renderer.
                 r['checks']['styled_first_paint_without_external_css']=True
                 p.wait_for_timeout(1200);screenshot(p,case+'-orbit')
-                fails=case in ('blocked-js','nojs','no-canvas','old-webview','lite','save-data')
+                fails=case!='context-loss'
                 if case=='context-loss':
                     expect(p.locator('#space-canvas')).to_have_attribute('data-space-ready','true')
                     p.locator('#space-canvas').evaluate("e=>e.dispatchEvent(new Event('contextlost'))")
@@ -60,6 +61,7 @@ with serve(ROOT) as url,sync_playwright() as pw:
                     screenshot(p,case+'-lost-canvas')
                 elif fails:
                     static_plate(p,'#orbit','#space-canvas');r['checks']['static_orbit_fallback']=True
+                    assert not any(x.split('?')[0] in ('js/space-scene.js','js/descent-scene.js','js/woodland-scene.js') for x in r['requests']),r['requests']
                 else:expect(p.locator('#space-canvas')).to_have_attribute('data-space-ready','true')
                 jump(p,'#nexus');visible_text(p,'#nexus-title');jump(p,'#nexus-demo')
                 if case in ('blocked-js','nojs'):

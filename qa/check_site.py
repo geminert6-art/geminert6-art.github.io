@@ -161,10 +161,15 @@ def run_size(browser, label, url, cfg, report):
                 if key=='descent':
                     cv=p.locator('#descent-canvas')
                     if cv.count():
-                        try:cv.locator('xpath=self::*[@data-descent-ready="true"]').wait_for(timeout=3500)
-                        except Exception:pass
-                        state=cv.evaluate("e=>({ready:e.dataset.descentReady, renderer:e.dataset.descentRenderer, width:e.width,height:e.height})")
-                        check('descent_art',state.get('ready')=='true' and state.get('width',0)>0 and state.get('height',0)>0,state)
+                        static=p.locator('html').get_attribute('data-artwork-mode')=='static'
+                        if not static:
+                            try:cv.locator('xpath=self::*[@data-descent-ready="true"]').wait_for(timeout=3500)
+                            except Exception:pass
+                        state=cv.evaluate("e=>({ready:e.dataset.descentReady, renderer:e.dataset.descentRenderer, width:e.width,height:e.height,display:getComputedStyle(e).display})")
+                        if static:
+                            image=p.locator('#descent .scene-still img').evaluate('e=>e.naturalWidth>0')
+                            check('descent_art',state.get('display')=='none' and state.get('ready') is None and image,state)
+                        else:check('descent_art',state.get('ready')=='true' and state.get('width',0)>0 and state.get('height',0)>0,state)
                 if key in ['hero','nexus-demo','woodland','footer'] and label in ['desktop','reduced']:
                     rec['sceneDraws']=paintdelta()
             data['sections'][key]=rec
@@ -396,7 +401,10 @@ def run_size(browser, label, url, cfg, report):
                 p.wait_for_timeout(1250)
                 n.wait_for();cold=b.count()==0
                 ret['bridge_unmounted_before_carry']=cold
-                require(cold,'Fresh opening mounted the bridge before visiting its chapter')
+                static=p.locator('html').get_attribute('data-artwork-mode')=='static'
+                if static:
+                    require(not cold and ph()=='draft' and b.locator('[data-ob-file=atlas-note]:checked').count()==0,'Static mobile must mount a pristine bridge draft early to stabilize layout')
+                else:require(cold,'Fresh animated desktop mounted the bridge before visiting its chapter')
                 d('reset').click();n.locator('[data-star=ridge]').click();d('edit').click()
                 n.locator('textarea').fill(fixture);d('save').click()
                 p.evaluate("window.__qaHandoff=null;document.addEventListener('portfolio:carry-note',e=>{window.__qaHandoff=JSON.parse(JSON.stringify(e.detail))},{once:true})")
@@ -501,7 +509,7 @@ def visual_freeze(cfg):
                 for k,sel in [('orbit','#orbit'),('descent','#descent'),('woodland','#offlinebridge')]:
                     p.evaluate("""sel=>scrollTo({top:Math.max(0,scrollY+document.querySelector(sel).getBoundingClientRect().top-(sel==='#orbit'?0:document.querySelector('.site-header').offsetHeight)),behavior:'instant'})""",sel)
                     p.wait_for_timeout(430)
-                    if enabled and k=='descent':p.locator('#descent-canvas[data-descent-ready=true]').wait_for(timeout=4500)
+                    if enabled and k=='descent' and p.locator('html').get_attribute('data-artwork-mode')=='animated':p.locator('#descent-canvas[data-descent-ready=true]').wait_for(timeout=4500)
                     art[k]=p.locator(sel+' picture img').first.evaluate("""e=>({source:e.currentSrc.split('/').pop(),natural:e.naturalWidth,display:Math.round(e.getBoundingClientRect().width)})""")
                     if not cfg.no_screens and (name in ['phone','wide','nojs-phone','nojs-wide'] or k=='orbit'):
                         fn=f'{name}-{k}.png';p.screenshot(path=str(cfg.output/fn));r['shots'].append(fn)

@@ -353,3 +353,20 @@ html:is([data-current-chapter="offlinebridge"],[data-current-chapter="footer"]) 
 .descent:has(.scene-still)::after{opacity:0}
 /* SVG fallback remains underneath if the picture itself fails. */
 @media(max-height:760px) and (min-width:701px){.orbit-grid{padding-top:3.1rem;padding-bottom:4.9rem}.hero-kicker{margin-bottom:1.5rem}.hero-lede{margin-top:1.35rem}.hero-actions{margin-top:1.5rem}}
+
+/* A stable, original printed journey for touch and constrained browsers.
+   CSS also protects the first frame and a briefly cached older script. */
+html[data-artwork-mode="static"]{scroll-behavior:auto;overflow-anchor:none}
+html[data-artwork-mode="static"] :is(#space-canvas,#descent-canvas,#woodland-canvas,.nx-emulsion){display:none!important}
+html[data-artwork-mode="static"] :is(.site-header,.chapter-nav a,.chapter-nav a::after,.scroll-meter span){transition:none!important}
+html[data-artwork-mode="static"] .scroll-cue i{animation:none!important}
+html[data-artwork-mode="static"] .descent-waypoint{display:none}
+html[data-artwork-mode="static"].journey-enhanced [data-reveal]{transform:none!important;transition:none!important;opacity:1!important}
+@media(max-width:900px),(pointer:coarse),(any-pointer:coarse),(prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto;overflow-anchor:none}
+ #space-canvas,#descent-canvas,#woodland-canvas,.nx-emulsion{display:none!important}
+ .site-header,.chapter-nav a,.chapter-nav a::after,.scroll-meter span{transition:none!important}
+ .scroll-cue i{animation:none!important}
+ .descent-waypoint{display:none}
+ html.journey-enhanced [data-reveal]{transform:none!important;transition:none!important;opacity:1!important}
+}

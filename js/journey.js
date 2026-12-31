@@ -65,7 +65,7 @@ function anchorId(a, doc) {
 }
 
 /** Wire up optional scene handles. Returns an idempotent cleanup function. */
-export function mountJourney({ spaceScene, woodlandScene } = {}) {
+export function mountJourney({ spaceScene, woodlandScene, staticArtwork = false } = {}) {
   if (typeof document === 'undefined' || !document.defaultView) return () => {};
   const doc = document, win = doc.defaultView, root = doc.documentElement;
   mounts.get(root)?.();
@@ -98,7 +98,7 @@ export function mountJourney({ spaceScene, woodlandScene } = {}) {
   const cancel = win.cancelAnimationFrame?.bind(win) || win.clearTimeout.bind(win);
   const off = [], values = new Map(), saved = new Map();
   let dead = false, frame = null, dirty = true, viewport = 1, maxScroll = 0;
-  let rows = [], namedRows = [], descentRow, current = null, revealObserver, sizeObserver, reduced = !!media?.matches;
+  let rows = [], namedRows = [], descentRow, current = null, revealObserver, sizeObserver, reduced = staticArtwork || !!media?.matches;
   let drawnPoints, drawnPathData, mappedRoute;
 
   const attr = (el, name, value) => value === null ? el.removeAttribute(name) : el.setAttribute(name, value);
@@ -185,7 +185,7 @@ export function mountJourney({ spaceScene, woodlandScene } = {}) {
       }).filter(r => r.height > 0 && r.width > 0);
       namedRows = rows.filter(r => r.id);
       descentRow = rows.find(row => row.el === descent);
-      measureRoute(descentRow, rawY);
+      if (!staticArtwork) measureRoute(descentRow, rawY);
       for (const s of scenes) {
         const parent = rows.find(r => r.id === s.id);
         if (!parent || !s.target) { s.bounds = parent || null; continue; }
@@ -205,7 +205,7 @@ export function mountJourney({ spaceScene, woodlandScene } = {}) {
     // Updating document/chapter ancestors on every scroll frame forces the
     // browser to revisit unrelated demo trees, even if nothing there changes.
     property(meter, '--journey', rounded(maxScroll ? unit(y / maxScroll) : 0));
-    if (descentRow) {
+    if (descentRow && !staticArtwork) {
       const dp = chapterProgress(descentRow.top, descentRow.bottom, viewport, y, maxScroll);
       const t = reduced ? .55 : dp * dp * (3 - 2 * dp);
       property(drawnRoute, '--route-progress', rounded(t));
@@ -246,7 +246,7 @@ export function mountJourney({ spaceScene, woodlandScene } = {}) {
   }
   function showAll() { reveals.forEach(show); }
   function setMotion() {
-    reduced = !!media?.matches;
+    reduced = staticArtwork || !!media?.matches;
     attr(root, 'data-journey-motion', reduced ? 'reduce' : 'full');
     if (reduced) showAll();
     invalidate();
@@ -278,7 +278,7 @@ export function mountJourney({ spaceScene, woodlandScene } = {}) {
   }
   on(win, 'scroll', schedule, { passive:true });
   on(win, 'resize', invalidate, { passive:true });
-  on(win.visualViewport, 'resize', invalidate, { passive:true });
+  if (!staticArtwork) on(win.visualViewport, 'resize', invalidate, { passive:true });
   on(win, 'pageshow', invalidate);
   on(win, 'load', invalidate);
   on(win, 'beforeprint', showAll);
