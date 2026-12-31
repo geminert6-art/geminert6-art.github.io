@@ -703,9 +703,10 @@ export function mountWoodlandScene(canvas, options = {}) {
     if(plate!==bg)plate.close?.();
     plate=bitmap || bg;
     geo=geography(logicalW,logicalH);sx=pw/logicalW;sy=ph/logicalH;
+    canvas.setAttribute('data-woodland-ready','pending');
     if(canvas.width!==pw)canvas.width=pw;if(canvas.height!==ph)canvas.height=ph;
-    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(plate,0,0);
-    boxes=[];decorate();run();
+    try{ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(plate,0,0);boxes=[];decorate();run();}
+    catch(error){stop();geo=null;canvas.setAttribute('data-scene-failed','true');canvas.removeAttribute('data-woodland-ready');firstPaint(false);firstPaint=noop;win.console?.warn?.('Decorative woodland plate unavailable:',error?.message||String(error));return;}
     canvas.setAttribute('data-woodland-ready','true');
     canvas.setAttribute('data-woodland-renderer',mode);
     firstPaint(true);firstPaint=noop;

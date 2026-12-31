@@ -502,15 +502,14 @@ def visual_freeze(cfg):
                     p.evaluate("""sel=>scrollTo({top:Math.max(0,scrollY+document.querySelector(sel).getBoundingClientRect().top-(sel==='#orbit'?0:document.querySelector('.site-header').offsetHeight)),behavior:'instant'})""",sel)
                     p.wait_for_timeout(430)
                     if enabled and k=='descent':p.locator('#descent-canvas[data-descent-ready=true]').wait_for(timeout=4500)
-                    if not enabled:
-                        art[k]=p.locator(sel+' picture img').first.evaluate("""e=>({source:e.currentSrc.split('/').pop(),natural:e.naturalWidth,display:Math.round(e.getBoundingClientRect().width)})""")
+                    art[k]=p.locator(sel+' picture img').first.evaluate("""e=>({source:e.currentSrc.split('/').pop(),natural:e.naturalWidth,display:Math.round(e.getBoundingClientRect().width)})""")
                     if not cfg.no_screens and (name in ['phone','wide','nojs-phone','nojs-wide'] or k=='orbit'):
                         fn=f'{name}-{k}.png';p.screenshot(path=str(cfg.output/fn));r['shots'].append(fn)
                 r['plates']=art
                 loads=p.evaluate("performance.getEntriesByType('resource').map(x=>x.name).filter(n=>n.includes('/assets/plates/')).map(n=>n.split('/').pop())")
                 r['loaded_plate_assets']=loads
-                if enabled:r['checks']['no_extra_still_downloads']=not loads
-                else:r['checks']['correct_static_plates']=all(v['natural']>0 and v['display']>=w-1 and v['source'].endswith(('-tall' if w<600 else '-wide')+'.webp') for v in art.values()) and len(art)==3
+                r['checks']['correct_static_plates']=all(v['natural']>0 and v['display']>=w-1 and v['source'].endswith(('-tall' if w<700 else '-wide')+'.webp') for v in art.values()) and len(art)==3
+                if enabled:r['checks']['always_ready_static_fallback']=len(set(loads))==3
                 layout=p.evaluate(LAYOUT);r['layout']=layout;r['checks']['no_overflow']=layout['scrollWidth']==w and not layout['clipped']
                 r['checks']['local_clean']=not r['external'] and not r['exceptions']
             except Exception as e:r['checks']['harness_complete']=False;r['error']=str(e)[:420]
@@ -531,7 +530,7 @@ def main():
     if cfg.axe and not Path(cfg.axe).is_file():raise SystemExit('Local axe bundle not found')
     sizes=[x.strip() for x in cfg.sizes.split(',')]; assert all(x in CUTS for x in sizes),list(CUTS)
     report={'tested_utc':datetime.now(timezone.utc).isoformat(),'target':'ephemeral local static server','runs':{}}
-    keys=['index.html','404.html','robots.txt','sitemap.xml','css/site.css','css/nexus-demo.css','css/bridge-demo.css','js/main.js','js/journey.js','js/space-scene.js','js/woodland-scene.js','js/descent-scene.js','js/nexus-demo.js','js/bridge-demo.js']
+    keys=['index.html','404.html','robots.txt','sitemap.xml','css/site.css','css/nexus-demo.css','css/bridge-demo.css','css/cut-showcase.css','js/main.js','js/journey.js','js/space-scene.js','js/woodland-scene.js','js/descent-scene.js','js/nexus-demo.js','js/bridge-demo.js']
     import hashlib
     def versions():
         return {f:hashlib.sha256((cfg.root/f).read_bytes()).hexdigest()[:12] for f in keys if (cfg.root/f).is_file()}

@@ -5,11 +5,30 @@
 const mountFeature = async (modulePath, exportName, elementId) => {
   const target = document.getElementById(elementId)
   if (!target) return null
+  const scene = target.tagName === 'CANVAS'
+  // Preserve the original static demonstration if an optional renderer
+  // throws after removing the initial DOM.
+  const fallback = scene ? null : [...target.childNodes].map(node => node.cloneNode(true))
+  let handle = null, lost = false
+  const unavailable = () => {
+    if (scene) {
+      lost = true
+      target.setAttribute('data-scene-failed','true')
+      for (const name of ['space','descent','woodland']) target.removeAttribute('data-'+name+'-ready')
+      try { if (typeof handle === 'function') handle(); else handle?.destroy?.() } catch {}
+    } else if (fallback) target.replaceChildren(...fallback)
+  }
+  if (scene) target.addEventListener('contextlost', unavailable, {once:true})
   try {
     const mod = await import(modulePath)
     const mount = mod[exportName]
-    if (typeof mount === 'function') return mount(target, {})
+    if (typeof mount === 'function' && !lost) {
+      handle = mount(target, {})
+      if (handle) return handle
+    }
+    unavailable()
   } catch (err) {
+    unavailable()
     console.warn('Portfolio enhancement unavailable:', elementId, err?.message || String(err))
   }
   return null
@@ -21,10 +40,10 @@ function deferredDemo(path, name, id) {
   const ensure = () => {
     if (promise) return promise
     observer?.disconnect()
-    target?.setAttribute('aria-busy','true')
+    target?.setAttribute('data-preview-loading','true')
     promise = mountFeature(path, name, id).then(result => {
       ready = Boolean(result)
-      target?.removeAttribute('aria-busy')
+      target?.removeAttribute('data-preview-loading')
       return result
     })
     return promise
@@ -152,8 +171,13 @@ const boot = async () => {
       sample.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches?'auto':'smooth'})
     })
   })
-  void mountFeature('./descent-scene.js','mountDescent','descent-canvas')
-  const [spaceScene, woodlandScene] = await Promise.all([
+  let lightweight = false
+  try { lightweight = new URL(location.href).searchParams.get('lite') === '1' || navigator.connection?.saveData === true } catch {}
+  if (lightweight) document.documentElement.setAttribute('data-lightweight','true')
+  // Data-saving browsers or explicit ?lite=1 get the same original static
+  // plates. This does not disable the ordinary synthetic demo controls.
+  if (!lightweight) void mountFeature('./descent-scene.js','mountDescent','descent-canvas')
+  const [spaceScene, woodlandScene] = lightweight ? [null,null] : await Promise.all([
     mountFeature('./space-scene.js','mountSpaceScene','space-canvas'),
     mountFeature('./woodland-scene.js','mountWoodlandScene','woodland-canvas')
   ])

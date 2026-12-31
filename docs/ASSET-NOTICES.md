@@ -15,7 +15,7 @@
   previews are demonstrations with synthetic objects, no file access,
   no actual network transfer, no account, no analytics.
 
-- No-script landscape stills in assets/plates/ were exported from the actual original Canvas renderers in reduced-motion mode using qa/render-still-plates.py. No additional third-party assets.
+- Fail-open static landscape stills in assets/plates/ (including no-script and lightweight modes) were exported from the actual original Canvas renderers in reduced-motion mode using qa/render-still-plates.py. No additional third-party assets.
 
 - Instrument Serif Italic was obtained directly from the official Google Fonts repository (https://github.com/google/fonts/tree/main/ofl/instrumentserif); the same SIL Open Font License in assets/licenses/instrument-serif.txt applies.
 

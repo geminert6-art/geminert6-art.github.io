@@ -3,7 +3,7 @@
 **Canonical site:** [geminert6-art.github.io](https://geminert6-art.github.io/)  
 **Site source:** [geminert6-art/geminert6-art.github.io](https://github.com/geminert6-art/geminert6-art.github.io)
 
-Common Ground is one static, public GitHub Pages site. It is not a hosted instance of any application. There is no server component, account, build step or analytics integration.
+Common Ground is one static, public GitHub Pages site. It is not a hosted instance of any application. There is no server component, account, hosting build step or analytics integration. The canonical CSS files are embedded in the two HTML entry pages using qa/embed-site-css.py before review; run the script and its --check option after any CSS changes. Static original landscape plates remain available when optional drawing or JavaScript fails. The query ?lite=1 uses the static artwork and keeps the ordinary project demonstrations.
 
 ## Publish or update
 

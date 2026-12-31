@@ -16,13 +16,13 @@ This is a static HTML, CSS and ES-module site. No package install, API keys, bui
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open http://127.0.0.1:8000/. Use `npm run check` (with Node installed) to check JavaScript syntax. The portfolio has no external runtime dependency, analytics or sign-in.
+Open http://127.0.0.1:8000/. Use `npm run check` (with Node installed) to check JavaScript syntax. The portfolio has no external runtime dependency, analytics or sign-in. Canonical CSS lives in css/ and is deterministically embedded in the HTML to remove render-blocking stylesheet requests. After editing CSS, run python3 qa/embed-site-css.py and verify with python3 qa/embed-site-css.py --check.
 
 The NEXUS and OfflineBridge interactions are explicitly labeled synthetic previews, not web ports of the native applications. They do not access personal files, pair real devices or transfer files. The full-size product screenshots are captured from the actual browser interfaces using synthetic test data. CUT is an actual editor screenshot and original silent 11-second exported film, not another simulated interactive editor on this website. Native-device support and production certification are not implied by the captures. Consult the respective project repositories for current source, build and device-test status.
 
 ## Site design
 
-The route starts with a seeded orbital illustration, travels through an atmospheric descent into a forest valley, follows the story of a sample file across a woodland footbridge, and then enters the graphite-and-amber CUT workbench, where the same landscapes appear in an actually edited film. The illustrations are generated locally by the decorative Canvas modules; native scroll, keyboard navigation, reduced-motion preferences, and a usable no-JavaScript page are preserved.
+The route starts with a seeded orbital illustration, travels through an atmospheric descent into a forest valley, follows the story of a sample file across a woodland footbridge, and then enters the graphite-and-amber CUT workbench, where the same landscapes appear in an actually edited film. The illustrations are generated locally by the decorative Canvas modules; native scroll, keyboard navigation, reduced-motion preferences, and a usable no-JavaScript page are preserved. Original static plates are always available until a decorative canvas has actually painted and remain as fallbacks if scripts or contexts fail. A visitor may use ?lite=1 (or the lightweight artwork link) for static illustrations while keeping the project demos. Data-saving browsers obtain the same lightweight artwork.
 
 See [publication instructions](docs/PUBLICATION.md), [design references](docs/REFERENCES.md), and [asset provenance and licenses](docs/ASSET-NOTICES.md).
 
@@ -37,5 +37,7 @@ python qa/check_site.py --browser /path/to/chromium --axe /path/to/axe.min.js
 ```
 
 To verify the CUT chapter, exact preserved screenshots and sample film, native playback and caption track, responsive layout and local-only media loading, use qa/check_cut.py with the same local Chromium and axe paths.
+
+For slow-network, blocked-script, missing-canvas, context loss and lightweight recovery checks, use qa/check_mobile_resilience.py.
 
 For frame timing, larger text, keyboard and contrast probes, use `qa/access-perf.py` with the locally installed toolchain described at the top of that script. These are website tests, not certification of the native NEXUS or OfflineBridge applications.

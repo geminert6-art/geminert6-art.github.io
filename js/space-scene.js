@@ -198,8 +198,9 @@ export function mountSpaceScene(canvas, options = {}) {
   const empty={setProgress:noop,resize:noop,setActive:noop,destroy:noop};
   if (!canvas || typeof canvas.getContext !== 'function') return empty;
   const doc=canvas.ownerDocument,win=doc.defaultView,ctx=canvas.getContext('2d',{alpha:false});
-  if (!ctx || !win) return empty;
+  if (!ctx || !win || typeof win.Path2D !== 'function') return empty;
   canvas.setAttribute('aria-hidden','true');
+  canvas.setAttribute('data-space-ready','pending');
   const mq=win.matchMedia?.('(prefers-reduced-motion: reduce)');
   let reduced=Boolean(options.reducedMotion)||Boolean(mq?.matches),active=true,dead=false,progress=0,g=null;
   let base=null,texture=null,textureCompact=null,dpr=1,previous=null,clock=0,last=0;
@@ -259,9 +260,17 @@ export function mountSpaceScene(canvas, options = {}) {
   }
   function redrawPlate(){
     if(!base||!texture||!g||dead)return;
-    const buffer=base.getContext('2d',{alpha:false});if(!buffer)return;
-    previous=null;printBase(buffer,g,dpr,texture);
-    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(base,0,0);paintMark();
+    try {
+      const buffer=base.getContext('2d',{alpha:false});if(!buffer)throw Error('Space art surface unavailable');
+      previous=null;printBase(buffer,g,dpr,texture);
+      ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(base,0,0);paintMark();
+      canvas.setAttribute('data-space-ready','true');
+    } catch(error) {
+      canvas.setAttribute('data-scene-failed','true');
+      canvas.removeAttribute('data-space-ready');
+      destroy();
+      win.console?.warn?.('Decorative space plate unavailable:',error?.message||String(error));
+    }
   }
   function resize() {
     if(dead)return;
@@ -275,7 +284,7 @@ export function mountSpaceScene(canvas, options = {}) {
     if(g && w===g.w && h===g.h && Math.abs(dpr-nextDpr)<.001){queuePrint();schedule();return;}
     dpr=nextDpr;g=layout(w,h);previous=null;
     const bw=Math.max(1,Math.floor(w*dpr)),bh=Math.max(1,Math.floor(h*dpr));
-    canvas.width=bw;canvas.height=bh;
+    canvas.setAttribute('data-space-ready','pending');canvas.width=bw;canvas.height=bh;
     if(!base)base=sheet(doc,bw,bh);else {base.width=bw;base.height=bh;}
     if(!texture || textureCompact!==g.portrait){
       cancelPrint();if(texture)texture.width=texture.height=1;
@@ -306,6 +315,6 @@ export function mountSpaceScene(canvas, options = {}) {
   doc.addEventListener('visibilitychange',visit);win.addEventListener('resize',requestResize,{passive:true});
   if(win.ResizeObserver){observer=new win.ResizeObserver(requestResize);observer.observe(canvas);}
   if(mq?.addEventListener)mq.addEventListener('change',prefChange);else mq?.addListener?.(prefChange);
-  resize();
+  try{resize()}catch(error){destroy();throw error;}
   return {setProgress,resize,setActive,destroy};
 }

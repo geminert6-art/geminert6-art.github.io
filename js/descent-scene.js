@@ -336,10 +336,10 @@ export function mountDescent(canvas){
     canvas.setAttribute('data-descent-ready','true');canvas.setAttribute('data-descent-renderer',mode);
     canvas.setAttribute('data-descent-edition',String(d.id));
   }
-  function size(d){if(canvas.width!==d.pw)canvas.width=d.pw;if(canvas.height!==d.ph)canvas.height=d.ph;}
+  function size(d){canvas.setAttribute('data-descent-ready','pending');if(canvas.width!==d.pw)canvas.width=d.pw;if(canvas.height!==d.ph)canvas.height=d.ph;}
   function inline(){
     closeWorker();canWorker=false;if(dead || !desired)return;
-    size(desired);drawPlate(c,desired,doc);mark(desired,'inline');
+    try{size(desired);drawPlate(c,desired,doc);mark(desired,'inline');}catch(error){canvas.setAttribute('data-scene-failed','true');canvas.removeAttribute('data-descent-ready');win.console?.warn?.('Decorative descent plate unavailable:',error?.message||String(error));}
   }
   function issue(d){
     if(!canWorker){inline();return;}
@@ -354,7 +354,7 @@ export function mountDescent(canvas){
           if(dead || !desired){m?.bitmap?.close?.();closeWorker();return;}
           if(!m || m.error || !m.bitmap){inline();return;}
           if(m.id!==desired.id){m.bitmap.close?.();issue(desired);return;}
-          size(desired);c.setTransform(1,0,0,1,0,0);c.drawImage(m.bitmap,0,0);m.bitmap.close?.();mark(desired,'worker');
+          try{size(desired);c.setTransform(1,0,0,1,0,0);c.drawImage(m.bitmap,0,0);mark(desired,'worker');}catch(error){canvas.setAttribute('data-scene-failed','true');canvas.removeAttribute('data-descent-ready');win.console?.warn?.('Decorative descent plate unavailable:',error?.message||String(error));}finally{m.bitmap.close?.();}
           // The static artwork has no further use for a running browser worker.
           closeWorker();
         };
